@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>MINI OZ — Aurora Lagoon</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="world"></canvas>
+
+  <!-- 상단 좌측: 월드 상태 바 -->
+  <div class="glass status-bar">
+    <span class="logo">MINI <b>OZ</b></span>
+    <span class="sep"></span>
+    <span class="online"><i class="dot"></i><b id="online-count">1</b>명 유영 중</span>
+    <span class="sep hide-sm"></span>
+    <span class="zone hide-sm" id="zone">자유 유영 광장</span>
+  </div>
+  <div class="controls-hint hide-sm">드래그 시점 회전 · 클릭/WASD 이동 · Space↑ Shift↓ · 휠 줌 · Enter 채팅</div>
+
+  <!-- 상단 우측: 내 정보 & 메뉴 -->
+  <div class="glass top-menu">
+    <canvas id="mini-avatar" width="72" height="72"></canvas>
+    <div class="me-info">
+      <b id="me-name">-</b>
+      <small id="me-status"></small>
+    </div>
+    <button class="btn ghost" data-action="customize" title="아바타 꾸미기">✦<span class="hide-sm"> 꾸미기</span></button>
+    <button class="btn ghost" data-action="guestbook" title="방명록">✎<span class="hide-sm"> 방명록</span></button>
+    <button class="btn ghost" data-action="settings" title="설정">⚙<span class="hide-sm"> 설정</span></button>
+  </div>
+
+  <!-- 하단 좌측: 소통 독 -->
+  <div class="glass chat-dock">
+    <div id="chat-log" class="chat-log"></div>
+    <form id="chat-form" class="chat-row" autocomplete="off">
+      <input id="chat-input" maxlength="60" placeholder="말풍선으로 말하기 (Enter)" />
+      <button class="btn primary" type="submit">전송</button>
+      <button class="btn wave" type="button" id="wave-btn" title="파동 보내기">〰</button>
+    </form>
+  </div>
+
+  <!-- 우측 하단: 미니 레이더 -->
+  <div class="glass radar"><canvas id="radar" width="240" height="240"></canvas></div>
+
+  <!-- 우측: 귓속말 사이드 채팅 -->
+  <aside id="whisper" class="glass whisper hidden">
+    <header>
+      <span class="w-dot" id="whisper-dot"></span>
+      <b id="whisper-name">귓속말</b>
+      <button class="icon-btn" id="whisper-close" aria-label="닫기">×</button>
+    </header>
+    <div id="whisper-log" class="whisper-log"></div>
+    <form id="whisper-form" class="chat-row" autocomplete="off">
+      <input id="whisper-input" maxlength="80" placeholder="비밀 메시지" />
+      <button class="btn primary" type="submit">전송</button>
+    </form>
+  </aside>
+
+  <!-- 아바타 클릭 시 프로필 팝업 -->
+  <div id="profile-pop" class="glass profile-pop hidden"></div>
+
+  <!-- 근접 힌트 -->
+  <div id="hint" class="hint hidden"></div>
+
+  <!-- 모바일 조이스틱 -->
+  <div id="joystick" class="joystick"><div class="knob"></div></div>
+  <div class="fly-btns"><button class="glass" id="fly-up" aria-label="위로">▲</button><button class="glass" id="fly-down" aria-label="아래로">▼</button></div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <!-- 홀로그램 패널 -->
+  <div id="holo" class="holo hidden">
+    <div class="holo-card">
+      <button class="icon-btn holo-close" id="holo-close" aria-label="닫기">×</button>
+      <div id="holo-body"></div>
+    </div>
+  </div>
+
+  <!-- 입장 게이트 / 아바타 꾸미기 -->
+  <div id="entry" class="entry">
+    <div class="entry-card glass">
+      <div class="entry-head">
+        <div class="logo big">MINI <b>OZ</b></div>
+        <p id="entry-sub">순백의 작은 광장에 오신 걸 환영해요. 아바타를 만들고 입장하세요.</p>
+      </div>
+      <div class="entry-body">
+        <div class="preview-wrap">
+          <canvas id="preview" width="360" height="360"></canvas>
+          <small class="preview-cap">미리보기 · 실제로 움직이는 모습</small>
+        </div>
+        <form id="entry-form" class="entry-form" autocomplete="off">
+          <label>닉네임 <small>2~12자</small>
+            <input id="f-nick" minlength="2" maxlength="12" required placeholder="예: 하늘구름" />
+          </label>
+          <label>한 줄 상태 <small>최대 30자</small>
+            <input id="f-status" maxlength="30" placeholder="지금 기분은?" />
+          </label>
+          <div class="img-box" id="img-box">
+            <span class="ai-title">🖼 내 그림으로 아바타 만들기 <small>캐릭터 그림을 올리거나 끌어다 놓기 · Ctrl+V</small></span>
+            <div class="img-row">
+              <label class="img-drop" id="img-drop">
+                <img id="img-thumb" alt="" class="hidden" />
+                <span id="img-drop-text">＋ 그림 선택</span>
+                <input type="file" id="img-file" accept="image/png,image/jpeg,image/webp" hidden />
+              </label>
+              <div class="img-actions">
+                <label class="img-check"><input type="checkbox" id="img-bg" checked /> 배경 지우기 <small>(단색 배경·투명 PNG 추천)</small></label>
+                <small class="ai-note">한 장의 그림이 숨 쉬고, 눈을 깜빡이고, 머리카락이 흔들리고, 채팅하면 입이 움직여요.</small>
+                <button class="btn ghost small hidden" type="button" id="img-clear">그림 빼고 파츠 아바타로</button>
+              </div>
+            </div>
+            <small id="img-note" class="ai-note"></small>
+          </div>
+          <div class="rig-box hidden" id="rig-box">
+            <span class="ai-title">🎯 움직임 맞추기 <small>자동으로 찾은 눈·입·목 위치가 틀리면 끌어서 고쳐요</small></span>
+            <div class="rig-row">
+              <canvas id="rig-canvas"></canvas>
+              <ul class="rig-help">
+                <li><b style="color:#3b6fd8">파란 원</b> 눈 — 가운데를 끌어 옮기고, 오른쪽 점으로 크기 조절 (깜빡임)</li>
+                <li><b style="color:#de647a">분홍 상자</b> 입 — 채팅할 때 움직이는 부분</li>
+                <li><b style="color:#4fb8cf">점선</b> 목 — 이 선 위가 머리(기울어지고 흔들려요)</li>
+                <li><button class="btn small" type="button" id="rig-auto">↺ 자동으로 다시 찾기</button></li>
+              </ul>
+            </div>
+          </div>
+          <details class="parts-box" id="parts-box">
+            <summary>그림 없이 파츠로 만들기</summary>
+            <div class="parts-inner">
+              <button class="btn ghost small" type="button" id="randomize">🎲 랜덤 파츠</button>
+          <div class="tabs">
+            <button type="button" class="tab-btn on" data-tab="base">기본</button>
+            <button type="button" class="tab-btn" data-tab="face">얼굴</button>
+            <button type="button" class="tab-btn" data-tab="wear">의상·소품</button>
+            <button type="button" class="tab-btn" data-tab="color">색</button>
+          </div>
+          <div class="tab-pane" data-tab="base">
+            <div class="field"><span>스타일</span><div class="chips" id="f-style"></div></div>
+            <div class="field"><span>체형</span><div class="chips" id="f-body"></div></div>
+            <div class="field"><span>종족</span><div class="chips" id="f-species"></div></div>
+            <div class="field"><span>머리 모양</span><div class="chips" id="f-head"></div></div>
+            <div class="field"><span>귀</span><div class="chips" id="f-ears"></div></div>
+          </div>
+          <div class="tab-pane hidden" data-tab="face">
+            <div class="field"><span>눈</span><div class="chips" id="f-eyes"></div></div>
+            <div class="field"><span>입</span><div class="chips" id="f-mouth"></div></div>
+            <div class="field"><span>얼굴 소품</span><div class="chips" id="f-faceAcc"></div></div>
+          </div>
+          <div class="tab-pane hidden" data-tab="wear">
+            <div class="field"><span>상의</span><div class="chips" id="f-top"></div></div>
+            <div class="field"><span>모자</span><div class="chips" id="f-hat"></div></div>
+            <div class="field"><span>장식 <small>최대 4개</small></span><div class="chips" id="f-extras"></div></div>
+          </div>
+          <div class="tab-pane hidden" data-tab="color">
+            <div class="field"><span>몸 색</span><div class="swatches" id="f-bodyColor"></div></div>
+            <div class="field"><span>의상 색</span><div class="swatches" id="f-outfitColor"></div></div>
+            <div class="field"><span>포인트 색 <small>모자·소품</small></span><div class="swatches" id="f-accentColor"></div></div>
+          </div>
+          <details class="spec-box">
+            <summary>아바타 JSON (API 스펙)</summary>
+            <textarea id="spec-json" spellcheck="false"></textarea>
+            <div class="spec-row"><button class="btn small" type="button" id="spec-copy">복사</button><button class="btn small" type="button" id="spec-apply">적용</button></div>
+          </details>
+            </div>
+          </details>
+          <button class="btn primary big" type="submit" id="entry-submit">OZ 로그인</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="labels" class="labels"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+  <script type="module" src="main.js"></script>
+</body>
+</html>
